@@ -29,7 +29,7 @@
   }
   var GBASE = 'https://generativelanguage.googleapis.com/v1beta/';
   function verOf(name) { var m = name.match(/gemini-(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : 0; }
-  async function listGemini(key) {
+  async function listGemini(key, fast) {
     var res = await http('GET', GBASE + 'models?pageSize=200', { 'x-goog-api-key': key });
     if (res.status !== 200) throw errFrom(res);
     var list = (JSON.parse(res.body).models || []).filter(function (m) {
@@ -44,7 +44,7 @@
       var pa = /preview|exp/.test(a) ? 1 : 0, pb = /preview|exp/.test(b) ? 1 : 0;
       if (pa !== pb) return pa - pb;
       var la = /lite/.test(a) ? 1 : 0, lb = /lite/.test(b) ? 1 : 0;
-      if (la !== lb) return la - lb;
+      if (la !== lb) return fast ? lb - la : la - lb;
       return verOf(b) - verOf(a);
     });
     if (!list.length) throw { code: 'error', message: 'Nenhum modelo Gemini disponível para esta chave.' };
@@ -53,18 +53,30 @@
   function jsonOk(t) { try { var a = t.indexOf('{'), b = t.lastIndexOf('}'); JSON.parse(t.slice(a, b + 1)); return true; } catch (e) { return false; } }
   async function askGoogle(c, messages) {
     var contents = messages.map(function (m) { return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; });
+    var fast = c.gspeed !== 'quality';
+    if (c.gsortv !== 2) { c.gsortv = 2; c.gmodel = ''; save(c); }
+    c.nothink = c.nothink || {};
     var tried = [], all = null, lastErr = null;
     for (var i = 0; i < 5; i++) {
       var model = (i === 0 && c.gmodel) ? c.gmodel : null;
       if (!model) {
-        if (!all) all = await listGemini(c.key);
+        if (!all) all = await listGemini(c.key, fast);
         model = all.filter(function (m) { return tried.indexOf(m) < 0; })[0];
         if (!model) break;
       }
       if (tried.indexOf(model) > -1) continue;
       tried.push(model);
+      var gen = { responseMimeType: 'application/json', maxOutputTokens: 4096, temperature: 0.8 };
+      var useThink = !c.nothink[model];
+      if (useThink) gen.thinkingConfig = { thinkingLevel: 'low' };
       var res = await http('POST', GBASE + model + ':generateContent', { 'x-goog-api-key': c.key, 'content-type': 'application/json' },
-        { contents: contents, generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192, temperature: 0.8 } });
+        { contents: contents, generationConfig: gen });
+      if (useThink && res.status === 400 && /thinking/i.test(res.body || '')) {
+        c.nothink[model] = true; save(c);
+        delete gen.thinkingConfig;
+        res = await http('POST', GBASE + model + ':generateContent', { 'x-goog-api-key': c.key, 'content-type': 'application/json' },
+          { contents: contents, generationConfig: gen });
+      }
       if (res.status === 200) {
         var j = {}; try { j = JSON.parse(res.body); } catch (e) {}
         var cand = (j.candidates || [])[0];

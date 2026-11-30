@@ -175,6 +175,8 @@ main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 40px}
 .pronbox b{color:var(--blue)}
 .pfb{display:grid;gap:8px;background:var(--blue2);border-radius:14px;padding:14px 16px}
 .pfb .pw{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:var(--card);border-radius:10px;padding:8px 10px}
+.closebtn{border:0;color:#fff;cursor:pointer;font:inherit;font-weight:600}
+.closebtn.arm{background:var(--coral)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:600;opacity:0;transition:.3s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast.big{background:var(--coral);color:#fff;font-size:18px}
@@ -194,6 +196,7 @@ main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 40px}
       <div><h1>Fala Inglês</h1><p>Converse em inglês com uma IA que corrige você com carinho</p></div>
     </div>
     <div class="hud">
+      <button class="pill closebtn" id="closeApp" hidden aria-label="Fechar o aplicativo">✕ Fechar</button>
       <div class="pill" title="Dias seguidos batendo a meta">
         <svg class="flame" viewBox="0 0 28 28" aria-hidden="true"><path id="flameP" d="M14 2c1 5 7 7 7 14a7 7 0 0 1-14 0c0-4 2-6 3-8 .5 2 1.5 3 3 3-1-4 0-7 1-9z" fill="rgba(255,255,255,.35)"/><path d="M14 14c.5 2.5 3 3 3 6a3 3 0 0 1-6 0c0-2 1.5-3 3-6z" fill="#fff" opacity=".85"/></svg>
         <span><span id="streak">0</span> <span id="streakW">dias</span></span>
@@ -224,9 +227,15 @@ main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 40px}
     <div class="panel chat">
       <div class="scene">
         <div><h2 id="cTitle">Curso de inglês do zero</h2><small id="cDesc">Aulas em português, passo a passo</small></div>
-        <button class="ghost" id="cBack" hidden>Lista de aulas</button>
+        <div class="btns" style="gap:8px"><button class="btn co" id="cVoiceBtn" hidden style="min-height:40px;padding:8px 14px"><svg class="i"><use href="#micI"/></svg> Aula por voz</button><button class="ghost" id="cBack" hidden>Lista de aulas</button></div>
       </div>
       <div class="log" id="clog" aria-live="polite"></div>
+      <div class="vpanel" id="cvpanel" hidden>
+        <div class="orb" id="corb"><svg><use href="#micI"/></svg></div>
+        <div class="vstate" id="cvstate">Toque em Falar agora</div>
+        <div class="vtext" id="cvtext"></div>
+        <div class="btns" style="justify-content:center"><button class="btn alt" id="cvTap">Falar agora</button><button class="btn co" id="cvStop">Voltar ao teclado</button></div>
+      </div>
       <div class="sugg" id="csugg"></div>
       <form class="compose" id="cform" hidden>
         <button type="button" class="round mic" id="cmic" aria-label="Falar" hidden><svg><use href="#micI"/></svg></button>
@@ -281,6 +290,8 @@ main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 40px}
           <label class="tog">Serviço
             <select id="apiProv"><option value="google">Google Gemini · tem plano grátis</option><option value="anthropic">Anthropic Claude · pago</option></select></label>
           <input class="field" id="apiKey" type="password" placeholder="Cole a chave aqui" aria-label="Chave da API" autocomplete="off" spellcheck="false">
+          <label class="tog" id="apiSpeedRow">Velocidade
+            <select id="apiSpeed"><option value="fast">Mais rápida</option><option value="quality">Mais caprichada</option></select></label>
           <label class="tog" id="apiModelRow">Modelo
             <select id="apiModel"><option value="claude-haiku-5-5">Haiku · rápido e barato</option><option value="claude-sonnet-5-5">Sonnet · mais caprichado</option></select></label>
           <button class="btn">Salvar chave</button>
@@ -546,16 +557,16 @@ Answer with ONLY a JSON object: {"role":"short English description of who you ar
 });
 
 function parse(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))}
-async function ask(p){
-  try{return await ask1(p)}catch(e){if(e&&e.code&&e.code!=='error')throw e;await new Promise(r=>setTimeout(r,800));return await ask1(p)}
+async function ask(p,o){
+  try{return await ask1(p,o)}catch(e){if(e&&e.code&&e.code!=='error')throw e;await new Promise(r=>setTimeout(r,600));return await ask1(p,o)}
 }
-async function ask1(p){
-  if(typeof sample.json==='function'){try{const v=await sample.json(p,{cache:false});if(v&&typeof v==='object')return v}catch(e){if(e&&e.code)throw e}}
-  const r=await sample(p,{cache:false});try{return parse(r.text)}catch(e){throw {code:'error',message:'resposta da IA em formato inválido'}}
+async function ask1(p,o){
+  if(typeof sample.json==='function'){try{const v=await sample.json(p,{cache:false,...(o||{})});if(v&&typeof v==='object')return v}catch(e){if(e&&e.code)throw e}}
+  const r=await sample(p,{cache:false,...(o||{})});try{return parse(r.text)}catch(e){throw {code:'error',message:'resposta da IA em formato inválido'}}
 }
 const errMsg=e=>e&&e.code==='no_key'?($('#noAi').hidden=false,'Falta a chave da IA. Toque em Configurar agora.'):e&&e.code==='bad_key'?'A chave não foi aceita. Confira em Chave da IA se colou a chave inteira e escolheu o serviço certo.':e&&e.code==='no_credit'?'A conta dessa chave está sem créditos. Troque para Google Gemini (grátis) ou adicione créditos.':e&&e.code==='offline'?'Sem internet. Verifique a conexão e tente de novo.':e&&e.code==='rate_limited'?'Limite de uso atingido (no plano grátis do Google há limite por minuto e por dia). Espere um pouco e tente de novo.':e&&e.code==='not_granted'?'A IA foi desativada para esta página.':'Não consegui responder agora. Tente de novo.'+(e&&e.message?' (Detalhe: '+String(e.message).slice(0,180)+')':'');
 function chatPrompt(){
-  const convo=chat.hist.map(h=>(h.role==='user'?'STUDENT: ':'YOU: ')+h.content).join('\n');
+  const convo=chat.hist.slice(-14).map(h=>(h.role==='user'?'STUDENT: ':'YOU: ')+h.content).join('\n');
   return `You are an English tutor for a Brazilian Portuguese speaker. You are role-playing as ${chat.scene.role}. Student level: ${LEVELS[level()]}.
 Stay in character and keep the conversation going naturally: reply in English with 1-3 short sentences and usually end with a question. Match the student's level.${voice?' This is a LIVE SPOKEN conversation: the student is talking by voice and your reply will be read aloud, so answer with 1-2 short, natural spoken sentences, no lists, no emoji. The student text comes from speech recognition, so ignore punctuation, capitalization and obvious recognition slips; only correct real grammar or word-choice mistakes.':''}
 Then check the student's LAST message for grammar, word choice or unnatural phrasing. If it was in Portuguese, gently help them say it in English.
@@ -581,7 +592,7 @@ async function send(text,vm,fromMic){
   chat.busy=true;addMe(text);chat.hist.push({role:'user',content:text});setSugg([]);
   const ty=addNote('digitando…');
   try{
-    const r=await ask(chatPrompt());ty.remove();
+    const r=await ask(chatPrompt(),{modelTier:'quick'});ty.remove();
     let xp=10;
     if(r.correction&&r.correction.corrected){
       const c={original:String(r.correction.original||text),corrected:String(r.correction.corrected),explanation_pt:String(r.correction.explanation_pt||'')};
@@ -758,6 +769,7 @@ function renderCourseSide(){
   const n=S.course.length;$('#cDone').textContent=n+' de '+LESSONS.length;$('#cBar').style.width=Math.round(n/LESSONS.length*100)+'%';
 }
 function courseList(){
+  stopCourseVoice();
   course={id:null,hist:[],busy:false};
   $('#cform').hidden=true;$('#cBack').hidden=true;$('#csugg').innerHTML='';
   $('#cTitle').textContent='Curso de inglês do zero';$('#cDesc').textContent='Aulas em português, passo a passo';
@@ -770,10 +782,12 @@ $('#cBack').onclick=()=>{if(tts&&tts.stop)try{tts.stop()}catch(x){};courseList()
 function lessonPrompt(){
   const [t,g]=LESSONS[course.id];
   const done=S.course.map(i=>LESSONS[i]&&LESSONS[i][0]).filter(Boolean).join('; ')||'none';
-  const convo=course.hist.map(h=>(h.role==='user'?'STUDENT: ':'TEACHER: ')+h.content).join('\n')||'(the lesson is starting now)';
+  const nEx=course.hist.filter(h=>h.role==='user').length;
+  const convo=course.hist.slice(-16).map(h=>(h.role==='user'?'STUDENT: ':'TEACHER: ')+h.content).join('\n')||'(the lesson is starting now)';
   return `You are a patient, warm English teacher for a Brazilian adult learning English FROM ZERO. Speak Brazilian Portuguese; use English only for the words and phrases being taught.
 Lesson ${course.id+1} of ${LESSONS.length}: "${t}". Goal: ${g}.
 Lessons already completed: ${done}.
+Exercises the student has answered so far in this lesson: ${nEx}.
 Method: teach in very small steps. In each turn explain ONE small point in simple Portuguese (max 3 short sentences), show 1-3 short English examples with translation, then give ONE small exercise (repeat a phrase, translate a short phrase to English, complete a sentence, or answer a simple question). When the student answers, first give short feedback in Portuguese (praise what is right; if something is wrong, show the correct form and explain why simply), then move to the next small step. Accept answers with missing capitals or punctuation. If the student writes in Portuguese or says they don't know, help them kindly.${courseMic?' The student\'s last answer came from speech recognition: if a word looks mispronounced (a similar-sounding wrong word), explain in Portuguese how to pronounce it, with an approximation a Brazilian would understand, in pronunciation_pt.':''}
 After about 6 to 8 exercises covering the goal, end with a short summary in Portuguese of what was learned and set "done": true.
 Conversation so far:
@@ -783,13 +797,14 @@ Answer with ONLY a JSON object:
 {"message_pt":"what you say now, in Portuguese (feedback + explanation)","examples":[{"en":"English example","pt":"tradução"}],"exercise_pt":"the exercise instruction in Portuguese (empty string if done)","suggestions":["up to 3 short possible answers the student could give"],"pronunciation_pt":null,"done":false}`;
 }
 async function lessonTurn(answer){
-  if(course.busy||course.id==null)return;
-  if(!sample){clog.append(Object.assign(document.createElement('div'),{className:'typing',textContent:'Falta a chave da IA para as aulas.'}));return}
+  if(course.busy||course.id==null)return null;
+  let out=null;
+  if(!sample){clog.append(Object.assign(document.createElement('div'),{className:'typing',textContent:'Falta a chave da IA para as aulas.'}));return null}
   course.busy=true;$('#csugg').innerHTML='';
   if(answer){const m=document.createElement('div');m.className='msg me';m.innerHTML='<div class="bub"></div>';m.querySelector('.bub').textContent=answer;clog.append(m);course.hist.push({role:'user',content:answer})}
   const ty=document.createElement('div');ty.className='typing';ty.textContent='O professor está escrevendo…';clog.append(ty);clog.scrollTop=clog.scrollHeight;
   try{
-    const r=await ask(lessonPrompt());ty.remove();
+    const r=await ask(lessonPrompt(),{modelTier:'quick'});ty.remove();
     if(r.pronunciation_pt&&courseMic)pronBlock(clog,String(r.pronunciation_pt));
     courseMic=false;
     const msg=String(r.message_pt||''),ex=Array.isArray(r.examples)?r.examples.slice(0,4):[],task=String(r.exercise_pt||'');
@@ -806,14 +821,17 @@ async function lessonTurn(answer){
       renderCourseSide();
       const d=document.createElement('div');d.className='good';d.style.alignSelf='center';d.textContent='✓ Aula concluída!';clog.append(d);
       const nb=document.createElement('button');nb.className='btn co';nb.style.alignSelf='center';nb.textContent=course.id+1<LESSONS.length?'Próxima aula':'Ver todas as aulas';
-      nb.onclick=()=>course.id+1<LESSONS.length?startLesson(course.id+1):courseList();clog.append(nb);$('#cform').hidden=true;
+      nb.onclick=()=>course.id+1<LESSONS.length?startLesson(course.id+1):courseList();clog.append(nb);$('#cform').hidden=true;course.finished=true;
     }else{
       const box=$('#csugg');(Array.isArray(r.suggestions)?r.suggestions:[]).slice(0,3).forEach(s=>{const b=document.createElement('button');b.className='chip';b.type='button';b.textContent=String(s);b.onclick=()=>{cinp.value=String(s);cinp.focus();cAutoH()};box.append(b)});
     }
     clog.scrollTop=clog.scrollHeight;
-    readTeach(msg,ex,task);
+    if(!cvoice)readTeach(msg,ex,task);
+    out={msg,ex,task,done:!!r.done};
   }catch(e){ty.remove();if(answer)course.hist.pop();const w=document.createElement('div');w.className='typing';w.textContent=errMsg(e);clog.append(w)}
   course.busy=false;
+  cvShowBtn();
+  return out;
 }
 async function readTeach(msg,ex,task){
   if(!tts)return;
@@ -824,6 +842,7 @@ async function readTeach(msg,ex,task){
   if(sp&&task)await speak(task,'pt-BR');
 }
 function startLesson(i){
+  stopCourseVoice();
   course={id:i,hist:[],busy:false};courseMic=false;
   $('#cTitle').textContent='Aula '+(i+1)+': '+LESSONS[i][0];$('#cDesc').textContent=LESSONS[i][1];
   $('#cBack').hidden=false;$('#cform').hidden=false;clog.innerHTML='';$('#csugg').innerHTML='';
@@ -832,6 +851,63 @@ function startLesson(i){
 $('#cform').addEventListener('submit',e=>{e.preventDefault();const v=cinp.value.trim();if(!v)return;cinp.value='';cAutoH();lessonTurn(v)});
 cinp.addEventListener('input',cAutoH);
 cinp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#cform').requestSubmit()}});
+
+/* ---------- course by voice ---------- */
+var cvoice=false,cvMiss=0;
+const CVST={listen:'Ouvindo… responda em voz alta',think:'O professor está pensando…',speak:'O professor está falando…',idle:'Toque em Falar agora'};
+function cvSet(st,text){$('#corb').className='orb '+st;$('#cvstate').textContent=CVST[st];if(text!=null)$('#cvtext').textContent=text}
+function cvShowBtn(){$('#cVoiceBtn').hidden=!(dict&&course.id!=null&&!cvoice&&!course.finished)}
+function cListen(){
+  if(!cvoice||!dict||dictMode)return;
+  if(course.busy){setTimeout(cListen,300);return}
+  cvSet('listen','');dictMode='cvoice';base='';courseMic=true;
+  dict.start().catch(e=>{dictMode=null;cvSet('idle');if(e&&e.code==='not_granted')stopCourseVoice()});
+}
+async function courseVoiceHeard(t){
+  if(!cvoice)return;
+  if(!t){cvMiss++;if(cvMiss<3)return cListen();cvSet('idle','Não ouvi nada. Toque em Falar agora quando quiser responder.');return}
+  cvMiss=0;cvSet('think','Você: '+t);courseMic=true;
+  const r=await lessonTurn(t);
+  if(!cvoice)return;
+  if(r){cvSet('speak',r.task||r.msg);await readTeach(r.msg,r.ex,r.task)}
+  if(!cvoice)return;
+  if(r&&r.done){stopCourseVoice();return}
+  cListen();
+}
+function startCourseVoice(){
+  if(!dict||course.id==null)return;
+  cvoice=true;cvMiss=0;
+  $('#cvpanel').hidden=false;$('#cform').hidden=true;$('#csugg').hidden=true;$('#cVoiceBtn').hidden=true;
+  if(tts&&tts.stop)try{tts.stop()}catch(e){}
+  if(dictMode){dict.stop().catch(()=>{});dictMode=null}
+  cListen();
+}
+function stopCourseVoice(){
+  if(!cvoice)return;
+  cvoice=false;
+  if(dictMode==='cvoice')dict.stop().catch(()=>{});
+  if(tts&&tts.stop)try{tts.stop()}catch(e){}
+  $('#cvpanel').hidden=true;$('#csugg').hidden=false;
+  if(course.id!=null&&!course.finished)$('#cform').hidden=false;
+  cvShowBtn();
+}
+$('#cVoiceBtn').onclick=startCourseVoice;
+$('#cvStop').onclick=stopCourseVoice;
+$('#cvTap').onclick=()=>{cvMiss=0;if(dictMode==='cvoice'){dict.stop().catch(()=>{});return}cListen()};
+
+/* ---------- close app ---------- */
+{
+  const cb=$('#closeApp');let armed=false,armT;
+  if(window.AndroidBridge&&typeof window.AndroidBridge.closeApp==='function')cb.hidden=false;
+  cb.onclick=()=>{
+    if(!armed){armed=true;cb.classList.add('arm');cb.textContent='Toque de novo para fechar';armT=setTimeout(()=>{armed=false;cb.classList.remove('arm');cb.textContent='✕ Fechar'},3000);return}
+    clearTimeout(armT);
+    try{stopCourseVoice();if(typeof stopVoice==='function')stopVoice()}catch(e){}
+    try{if(tts&&tts.stop)tts.stop()}catch(e){}
+    try{localStorage.setItem('fi_state',JSON.stringify(S))}catch(e){}
+    window.AndroidBridge.closeApp();
+  };
+}
 
 /* ---------- live voice conversation ---------- */
 let voice=false,vMiss=0;
@@ -907,6 +983,7 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===t));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t.dataset.v));
   if(t.dataset.v!=='chat')stopVoice();
+  if(t.dataset.v!=='course')stopCourseVoice();
   if(t.dataset.v!=='course'&&tts&&tts.stop&&course.id!=null)try{tts.stop()}catch(e){}
   if(t.dataset.v==='vocab'&&!vCur)renderCard();
 });
@@ -933,14 +1010,14 @@ if(window.claude&&claude.use){
   claude.use('dictation').then(d=>{
     dict=d;
     if(!d){$('#pMic').hidden=true;$('#pNote').textContent='O microfone funciona no Chrome ou no app Claude para desktop. Aqui você ainda pode ouvir as frases.';return}
-    $('#mic').hidden=false;$('#cmic').hidden=false;$('#voiceBtn').hidden=false;$('#pNote').textContent='';
-    d.onPartial(({text})=>{if(dictMode==='course'){cinp.value=base+text;cAutoH()}else if(dictMode==='voice')$('#vtext').textContent=(base+text).trim();else if(dictMode==='chat'){inp.value=base+text;autoH()}else if(dictMode==='pron')$('#heard').textContent='“'+(base+text).trim()+'”'});
-    d.onFinal(({text})=>{if(dictMode==='course'){base=(base+text).trim()+' ';cinp.value=base;cAutoH()}else if(dictMode==='voice')base+=text+' ';else if(dictMode==='chat'){base=(base+text).trim()+' ';inp.value=base;autoH()}else if(dictMode==='pron')base+=text+' '});
+    $('#mic').hidden=false;$('#cmic').hidden=false;cvShowBtn();$('#voiceBtn').hidden=false;$('#pNote').textContent='';
+    d.onPartial(({text})=>{if(dictMode==='cvoice')$('#cvtext').textContent=(base+text).trim();else if(dictMode==='course'){cinp.value=base+text;cAutoH()}else if(dictMode==='voice')$('#vtext').textContent=(base+text).trim();else if(dictMode==='chat'){inp.value=base+text;autoH()}else if(dictMode==='pron')$('#heard').textContent='“'+(base+text).trim()+'”'});
+    d.onFinal(({text})=>{if(dictMode==='cvoice')base+=text+' ';else if(dictMode==='course'){base=(base+text).trim()+' ';cinp.value=base;cAutoH()}else if(dictMode==='voice')base+=text+' ';else if(dictMode==='chat'){base=(base+text).trim()+' ';inp.value=base;autoH()}else if(dictMode==='pron')base+=text+' '});
     d.onState(({state})=>{
       const live=state==='listening';
       $('#mic').classList.toggle('live',live&&dictMode==='chat');$('#cmic').classList.toggle('live',live&&dictMode==='course');
       $('#pMic').innerHTML=live&&dictMode==='pron'?'Parar':'<svg class="i"><use href="#micI"/></svg> Repetir';
-      if(!live&&dictMode){const m=dictMode;dictMode=null;if(m==='voice'){voiceHeard(base.trim());return}if(m==='pron'){if(base.trim())gradePron(base.trim());else $('#heard').textContent='Não ouvi nada. Tente de novo.'}}
+      if(!live&&dictMode){const m=dictMode;dictMode=null;if(m==='voice'){voiceHeard(base.trim());return}if(m==='cvoice'){courseVoiceHeard(base.trim());return}if(m==='pron'){if(base.trim())gradePron(base.trim());else $('#heard').textContent='Não ouvi nada. Tente de novo.'}}
     });
   });
   Promise.all([claude.use('db'),claude.use('user')]).then(async([d,u])=>{
@@ -972,7 +1049,7 @@ c.provider=c.provider||'google';
 const HELP={google:'Crie grátis em aistudio.google.com/apikey (entre com sua conta Google e toque em Create API key).',anthropic:'Crie em console.anthropic.com → API Keys. É paga por uso.'};
 const store=()=>{c.key=c.keys[c.provider]||'';window.__fiApi=c;try{localStorage.setItem('fi_api',JSON.stringify(c))}catch(err){}};
 function show(){
-  $('#apiProv').value=c.provider;$('#apiModelRow').hidden=c.provider!=='anthropic';
+  $('#apiProv').value=c.provider;$('#apiModelRow').hidden=c.provider!=='anthropic';$('#apiSpeedRow').hidden=c.provider!=='google';$('#apiSpeed').value=c.gspeed==='quality'?'quality':'fast';
   if(c.model)$('#apiModel').value=c.model;
   const k=c.keys[c.provider];$('#apiKey').placeholder=k?'Chave salva (••••'+String(k).slice(-4)+')':'Cole a chave aqui';
   $('#apiHelp').textContent=HELP[c.provider];
@@ -988,6 +1065,7 @@ $('#apiForm').addEventListener('submit',e=>{
   store();$('#apiKey').value='';show();$('#apiNote').textContent='Chave salva. Já pode conversar!';
 });
 $('#apiModel').onchange=()=>{c.model=$('#apiModel').value;store()};
+$('#apiSpeed').onchange=()=>{c.gspeed=$('#apiSpeed').value;c.gmodel='';store();$('#apiNote').textContent='Pronto. A próxima resposta já usa essa opção.'};
 $('#apiTest').onclick=async()=>{
   const n=$('#apiNote');if(!c.keys[c.provider]){n.textContent='Salve uma chave primeiro.';return}
   n.textContent='Testando…';
