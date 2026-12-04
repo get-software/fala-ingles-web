@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fala Inglês">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="manifest.webmanifest?v=5">
+<link rel="manifest" href="manifest.webmanifest?v=6">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Fala Inglês</title>
@@ -392,8 +392,8 @@ main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 40px}
 </main>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="webshim.js?v=5"></script>
-<script src="bridge.js?v=5"></script>
+<script src="webshim.js?v=6"></script>
+<script src="bridge.js?v=6"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -564,7 +564,7 @@ async function ask1(p,o){
   if(typeof sample.json==='function'){try{const v=await sample.json(p,{cache:false,...(o||{})});if(v&&typeof v==='object')return v}catch(e){if(e&&e.code)throw e}}
   const r=await sample(p,{cache:false,...(o||{})});try{return parse(r.text)}catch(e){throw {code:'error',message:'resposta da IA em formato inválido'}}
 }
-const errMsg=e=>e&&e.code==='no_key'?($('#noAi').hidden=false,'Falta a chave da IA. Toque em Configurar agora.'):e&&e.code==='bad_key'?'A chave não foi aceita. Confira em Chave da IA se colou a chave inteira e escolheu o serviço certo.':e&&e.code==='no_credit'?'A conta dessa chave está sem créditos. Troque para Google Gemini (grátis) ou adicione créditos.':e&&e.code==='offline'?'Sem internet. Verifique a conexão e tente de novo.':e&&e.code==='rate_limited'?'Limite de uso atingido (no plano grátis do Google há limite por minuto e por dia). Espere um pouco e tente de novo.':e&&e.code==='not_granted'?'A IA foi desativada para esta página.':'Não consegui responder agora. Tente de novo.'+(e&&e.message?' (Detalhe: '+String(e.message).slice(0,180)+')':'');
+const errMsg=e=>e&&e.code==='no_key'?($('#noAi').hidden=false,'Falta a chave da IA. Toque em Configurar agora.'):e&&e.code==='bad_key'?'A chave não foi aceita. Confira em Chave da IA se colou a chave inteira e escolheu o serviço certo.':e&&e.code==='no_credit'?'A conta dessa chave está sem créditos. Troque para Google Gemini (grátis) ou adicione créditos.':e&&e.code==='offline'?'Sem internet. Verifique a conexão e tente de novo.':e&&e.code==='timeout'?'A IA demorou demais para responder. Tente de novo; se continuar, em Chave da IA troque a Velocidade ou toque em Testar chave.':e&&e.code==='rate_limited'?'Limite de uso atingido (no plano grátis do Google há limite por minuto e por dia). Espere um pouco e tente de novo.':e&&e.code==='not_granted'?'A IA foi desativada para esta página.':'Não consegui responder agora. Tente de novo.'+(e&&e.message?' (Detalhe: '+String(e.message).slice(0,180)+')':'');
 function chatPrompt(){
   const convo=chat.hist.slice(-14).map(h=>(h.role==='user'?'STUDENT: ':'YOU: ')+h.content).join('\n');
   return `You are an English tutor for a Brazilian Portuguese speaker. You are role-playing as ${chat.scene.role}. Student level: ${LEVELS[level()]}.
@@ -1067,10 +1067,18 @@ $('#apiForm').addEventListener('submit',e=>{
 $('#apiModel').onchange=()=>{c.model=$('#apiModel').value;store()};
 $('#apiSpeed').onchange=()=>{c.gspeed=$('#apiSpeed').value;c.gmodel='';store();$('#apiNote').textContent='Pronto. A próxima resposta já usa essa opção.'};
 $('#apiTest').onclick=async()=>{
-  const n=$('#apiNote');if(!c.keys[c.provider]){n.textContent='Salve uma chave primeiro.';return}
-  n.textContent='Testando…';
-  try{const s=await claude.use('sample');const r=await s('Answer with ONLY this JSON: {"ok":true}');n.textContent='Funcionando! ✓'+(c.provider==='google'&&c.gmodel?' Modelo: '+c.gmodel.replace('models/',''):'')}
-  catch(e){n.textContent='Erro: '+(e&&e.code==='bad_key'?'chave não aceita. ':e&&e.code==='rate_limited'?'limite de uso atingido. ':'')+String(e&&e.message||e).slice(0,220)}
+  const n=$('#apiNote'),btn=$('#apiTest');if(!c.keys[c.provider]){n.textContent='Salve uma chave primeiro.';return}
+  btn.disabled=true;n.textContent='Testando…';
+  window.__fiProgress=t=>{n.textContent='Testando: '+t};
+  const guard=new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout',message:'o teste passou de 90 segundos sem resposta.'}),90000));
+  try{
+    const s=await claude.use('sample');
+    if(!s)throw {message:'a ligação com a IA não carregou. Feche e abra o app de novo.'};
+    await Promise.race([s('Answer with ONLY this JSON: {"ok":true}'),guard]);
+    n.textContent='Funcionando! ✓'+(c.provider==='google'&&c.gmodel?' Modelo: '+c.gmodel.replace('models/',''):'');
+  }catch(e){
+    n.textContent='Erro: '+(e&&e.code==='bad_key'?'chave não aceita. ':e&&e.code==='rate_limited'?'limite de uso atingido. ':e&&e.code==='offline'?'sem internet. ':e&&e.code==='timeout'?'a IA não respondeu a tempo. ':'')+String(e&&e.message||e).slice(0,220);
+  }finally{window.__fiProgress=null;btn.disabled=false}
 };
 $('#goKey').onclick=()=>{$('#apiPanel').scrollIntoView({behavior:'smooth'});setTimeout(()=>$('#apiKey').focus(),400)};
 }

@@ -12,11 +12,19 @@
   /* ---- IA (Google Gemini ou Anthropic Claude) ---- */
   var seq = 0, pend = {};
   window.__askDone = function (id, res) { var p = pend[id]; if (p) { delete pend[id]; p(res); } };
+  var TIMEOUT = 35000;
+  function progress(t) { try { if (typeof window.__fiProgress === 'function') window.__fiProgress(t); } catch (e) {} }
   function http(method, url, headers, body) {
     return new Promise(function (r) {
-      var id = 'a' + (++seq); pend[id] = r;
-      A.request(id, method, url, JSON.stringify(headers || {}), body ? JSON.stringify(body) : '');
-    }).then(function (t) { return JSON.parse(t); });
+      var id = 'a' + (++seq), done = false;
+      var timer = setTimeout(function () {
+        if (done) return; done = true; delete pend[id];
+        r(JSON.stringify({ status: -1, body: 'O servidor da IA não respondeu em ' + (TIMEOUT / 1000) + ' segundos.' }));
+      }, TIMEOUT);
+      pend[id] = function (t) { if (done) return; done = true; clearTimeout(timer); r(t); };
+      try { A.request(id, method, url, JSON.stringify(headers || {}), body ? JSON.stringify(body) : ''); }
+      catch (e) { done = true; clearTimeout(timer); delete pend[id]; r(JSON.stringify({ status: 0, body: String(e && e.message || e) })); }
+    }).then(function (t) { try { return JSON.parse(t); } catch (e) { return { status: 0, body: 'resposta ilegível' }; } });
   }
   function errFrom(res) {
     var msg = '';
@@ -24,12 +32,14 @@
     var code = res.status === 401 || res.status === 403 || /API_KEY_INVALID|API key not valid|invalid x-api-key/i.test(msg) ? 'bad_key'
       : res.status === 429 || res.status === 529 ? 'rate_limited'
       : /credit|billing/i.test(msg) ? 'no_credit'
+      : res.status === -1 ? 'timeout'
       : res.status === 0 ? 'offline' : 'error';
     return { code: code, message: msg, status: res.status };
   }
   var GBASE = 'https://generativelanguage.googleapis.com/v1beta/';
   function verOf(name) { var m = name.match(/gemini-(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : 0; }
   async function listGemini(key, fast) {
+    progress('buscando os modelos do Google…');
     var res = await http('GET', GBASE + 'models?pageSize=200', { 'x-goog-api-key': key });
     if (res.status !== 200) throw errFrom(res);
     var list = (JSON.parse(res.body).models || []).filter(function (m) {
@@ -56,7 +66,7 @@
     var fast = c.gspeed !== 'quality';
     if (c.gsortv !== 2) { c.gsortv = 2; c.gmodel = ''; save(c); }
     c.nothink = c.nothink || {};
-    var tried = [], all = null, lastErr = null;
+    var tried = [], all = null, lastErr = null, timeouts = 0;
     for (var i = 0; i < 5; i++) {
       var model = (i === 0 && c.gmodel) ? c.gmodel : null;
       if (!model) {
@@ -66,6 +76,7 @@
       }
       if (tried.indexOf(model) > -1) continue;
       tried.push(model);
+      progress('perguntando ao ' + model.replace('models/', '') + '…');
       var gen = { responseMimeType: 'application/json', maxOutputTokens: 4096, temperature: 0.8 };
       var useThink = !c.nothink[model];
       if (useThink) gen.thinkingConfig = { thinkingLevel: 'low' };
@@ -91,6 +102,7 @@
       }
       var e = errFrom(res);
       if (e.code === 'bad_key' || e.code === 'offline') throw e;
+      if (e.code === 'timeout') { timeouts = (timeouts || 0) + 1; if (timeouts >= 2) throw e; }
       e.message = model.replace('models/', '') + ' (' + res.status + '): ' + e.message;
       lastErr = e;
       if (c.gmodel === model) { c.gmodel = ''; save(c); }
@@ -98,6 +110,7 @@
     throw lastErr || { code: 'error', message: 'Nenhum modelo respondeu.' };
   }
   async function askAnthropic(c, messages) {
+    progress('perguntando ao Claude…');
     var res = await http('POST', 'https://api.anthropic.com/v1/messages',
       { 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       { model: c.model || 'claude-haiku-5-5', max_tokens: 1200, messages: messages });

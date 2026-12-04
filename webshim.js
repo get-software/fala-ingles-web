@@ -76,6 +76,20 @@
     },
     stopListening: function () { try { if (rec) rec.stop(); } catch (e) {} },
 
+    /* ---- Sair ---- */
+    closeApp: function () {
+      try { window.close(); } catch (e) {}
+      setTimeout(function () {
+        var t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = 'Seu progresso está salvo. Para sair, use o botão Início ou Voltar do celular, ou feche a aba.';
+        t.className = 'toast on big';
+        setTimeout(function () { t.className = 'toast'; }, 5000);
+        var cb = document.getElementById('closeApp');
+        if (cb) { cb.classList.remove('arm'); cb.textContent = '✕ Fechar'; }
+      }, 400);
+    },
+
     /* ---- Internet (IA) ---- */
     request: function (id, method, url, headersJson, body) {
       var h = {};
