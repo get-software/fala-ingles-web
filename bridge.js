@@ -155,7 +155,7 @@
     else if (k === 'denied') dc.s.forEach(function (f) { f({ state: 'idle', reason: 'not_granted' }); });
   };
   var dictation = {
-    start: function () { A.startListening(); return Promise.resolve(); },
+    start: function (o) { A.startListening(String((o && o.language) || 'en-US')); return Promise.resolve(); },
     stop: function () { A.stopListening(); return Promise.resolve(); },
     onPartial: function (f) { dc.p.push(f); },
     onFinal: function (f) { dc.f.push(f); },

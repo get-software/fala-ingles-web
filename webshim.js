@@ -47,12 +47,12 @@
       synth.cancel();
     },
 
-    startListening: function () {
+    startListening: function (lang) {
       if (!SR) { call('__dict', 'state', 'idle'); return; }
       if (synth && synth.speaking) { window.AndroidBridge.stopSpeaking(); }
       try { if (rec) rec.abort(); } catch (e) {}
       rec = new SR();
-      rec.lang = 'en-US';
+      rec.lang = String(lang || 'en-US').toLowerCase().indexOf('pt') === 0 ? 'pt-BR' : 'en-US';
       rec.interimResults = true;
       rec.continuous = false;
       rec.maxAlternatives = 1;
